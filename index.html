@@ -113,7 +113,7 @@
 <main class="stage">
   <div id="viewport"></div>
   <div class="empty" id="empty"><div class="empty-card"><div class="empty-symbol">◈</div><h2>Nothing loaded yet</h2><p>Open a 3D model or drop a model / ZIP file anywhere in this window.</p></div></div>
-  <div class="stage-top"><div class="model-title"><strong id="stageName">No model loaded</strong><span id="stageSub">Ready for a 3D asset</span></div><div class="stage-tools"><button id="zoomIn" disabled>＋</button><button id="zoomOut" disabled>－</button><button id="fullscreenBtn">⛶</button></div></div>
+  <div class="stage-top"><div class="model-title"><strong id="stageName">No model loaded</strong><span id="stageSub">Ready for a 3D asset</span></div><div class="stage-tools"><button id="downloadGlbBtn" disabled>Download as .glb</button><button id="zoomIn" disabled>＋</button><button id="zoomOut" disabled>－</button><button id="fullscreenBtn">⛶</button></div></div>
   <div class="control-dock">
     <button id="fitBtn" disabled>Fit</button><button id="homeBtn" disabled>Front</button><button id="wireBtn" disabled>Wireframe</button><button id="opaqueBtn" disabled>Opaque: Off</button><button id="gridBtn">Grid: On</button>
     <label class="dock-check"><input type="checkbox" id="autoRotate"> Rotate</label>
@@ -155,11 +155,12 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
 import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
 import { AMFLoader } from 'three/addons/loaders/AMFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 
 const $ = id => document.getElementById(id);
 const viewport = $('viewport');
-let scene, camera, renderer, controls, grid, axes, currentRoot = null, currentFiles = new Map(), objectURLs = [], originalMaterials = new Map(), materialDefaults = new Map(), wireframe = false, forceOpaque = false;
+let scene, camera, renderer, controls, grid, axes, currentRoot = null, currentModelPath = '', currentFiles = new Map(), objectURLs = [], originalMaterials = new Map(), materialDefaults = new Map(), wireframe = false, forceOpaque = false;
 const supported = new Set(['glb','gltf','obj','stl','ply','fbx','dae','3mf','amf']);
 const modelSelect = $('modelSelect');
 const manager = new THREE.LoadingManager();
@@ -210,7 +211,7 @@ function init(){
 function resize(){ if(!renderer)return; const w=viewport.clientWidth,h=viewport.clientHeight; if(!w||!h)return; camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h,false); }
 function setLoading(on,msg='Loading model…'){ $('loading').classList.toggle('show',on); $('loadingText').textContent=msg; }
 function toast(msg){ const t=$('toast'); t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600); }
-function setEnabled(on){ ['resetBtn','shotBtn','fitBtn','homeBtn','wireBtn','opaqueBtn','zoomIn','zoomOut'].forEach(id=>$(id).disabled=!on); }
+function setEnabled(on){ ['resetBtn','shotBtn','fitBtn','homeBtn','wireBtn','opaqueBtn','zoomIn','zoomOut','downloadGlbBtn'].forEach(id=>$(id).disabled=!on); }
 function extOf(name){return name.split('.').pop().toLowerCase();}
 function arrayBuffer(file){return file.arrayBuffer();}
 async function loadModel(path, filesMap){
@@ -262,6 +263,7 @@ async function displayModel(path, filesMap){
   setLoading(true,'Preparing 3D model…');
   try{
     const root=await loadModel(path,filesMap);
+    currentModelPath=path;
     if(currentRoot){scene.remove(currentRoot);disposeObject(currentRoot);}
     // Rotate around the model's bounding-box center, not its original file origin.
     // Many assets have an offset origin; rotating that origin can fling the model out of frame.
@@ -359,8 +361,40 @@ $('shotBtn').onclick=()=>{
   renderer.render(scene,camera);
   renderer.domElement.toBlob(blob=>{
     if(!blob){toast('Screenshot could not be created');return;}
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Model_Screenshot.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Screenshot saved as Model_Screenshot.png');
+    const baseName=(currentModelPath||'Model').split('/').pop().replace(/\.[^.]+$/,'')||'Model';
+    const screenshotName=baseName+'-screenshot.png';
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=screenshotName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Screenshot saved as '+screenshotName);
   },'image/png');
+};
+$('downloadGlbBtn').onclick=async()=>{
+  if(!currentRoot||!currentModelPath)return;
+  const button=$('downloadGlbBtn');
+  button.disabled=true;
+  const oldLabel=button.textContent;
+  button.textContent='Exporting…';
+  $('status').textContent='Converting model to GLB…';
+  try{
+    const exporter=new GLTFExporter();
+    const options={binary:true,onlyVisible:true,trs:false,maxTextureSize:4096};
+    const result=await new Promise((resolve,reject)=>{
+      exporter.parse(currentRoot,resolve,reject,options);
+    });
+    if(!(result instanceof ArrayBuffer))throw new Error('The GLB exporter did not return a binary file.');
+    const blob=new Blob([result],{type:'model/gltf-binary'});
+    const baseName=currentModelPath.split('/').pop().replace(/\.[^.]+$/,'')||'Model';
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=baseName+'.glb';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    $('status').textContent='GLB export complete';
+    toast('Downloaded '+baseName+'.glb');
+  }catch(err){
+    console.error('GLB export failed:',err);
+    $('status').textContent='GLB export failed';
+    toast(err?.message||'Could not convert this model to GLB');
+  }finally{
+    button.disabled=!currentRoot;
+    button.textContent=oldLabel;
+  }
 };
 $('fullscreenBtn').onclick=()=>{const el=$('.stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
 init();
