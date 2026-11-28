@@ -399,20 +399,53 @@ $('downloadGlbBtn').onclick=async()=>{
 };
 $('fullscreenBtn').onclick=()=>{const el=$('.stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
 
-// Fetch the current circular headshot for the Roblox profile linked in the footer.
+// PeppermintGrave live circular Roblox avatar using the supplied proxy fallback flow.
 (async()=>{
-  const avatarEl=$('robloxAvatar');
-  try{
-    const endpoint='https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=10386561732&size=150x150&format=Png&isCircular=true';
-    const response=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-cache'});
-    if(!response.ok)throw new Error('Roblox thumbnail API returned '+response.status);
-    const payload=await response.json();
-    const item=payload?.data?.[0];
-    if(item?.state==='Completed'&&item.imageUrl)avatarEl.src=item.imageUrl;
-    else console.warn('Roblox avatar thumbnail is not ready yet.');
-  }catch(error){
-    console.warn('Could not load Roblox avatar; leaving the gold fallback background.',error);
+  const userId = "10386561732";
+  const endpoint = "/v1/users/avatar-headshot?userIds=" + userId + "&size=420x420&format=Png&isCircular=true";
+  const primaryUrl = "https://thumbnails.roproxy.com" + endpoint;
+  const fallbackUrl = "https://proxy.cors.dev/https://thumbnails.roblox.com" + endpoint;
+  const avatar = document.getElementById("robloxAvatar");
+  if (!avatar) return;
+
+  const showFallback = () => {
+    avatar.removeAttribute("src");
+    avatar.classList.add("fallback");
+    avatar.alt = "PeppermintGrave";
+    avatar.style.background = "radial-gradient(circle at 35% 25%, #4a3820, #171216 72%)";
+  };
+
+  function loadAvatar(url, isFallback) {
+    fetch(url)
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(json => {
+        if (json.data && json.data.length > 0 && json.data[0].state === "Completed" && json.data[0].imageUrl) {
+          avatar.classList.remove("fallback");
+          avatar.src = json.data[0].imageUrl;
+        } else {
+          throw new Error("Roblox avatar thumbnail is not Completed");
+        }
+      })
+      .catch(err => {
+        console.error("Failed to load Roblox avatar from " + url + ":", err);
+        if (!isFallback) loadAvatar(fallbackUrl, true);
+        else showFallback();
+      });
   }
+
+  avatar.addEventListener("error", () => {
+    if (avatar.dataset.imageFallbackTried !== "1") {
+      avatar.dataset.imageFallbackTried = "1";
+      loadAvatar(fallbackUrl, true);
+    } else {
+      showFallback();
+    }
+  });
+
+  loadAvatar(primaryUrl, false);
 })();
 init();
 </script>
