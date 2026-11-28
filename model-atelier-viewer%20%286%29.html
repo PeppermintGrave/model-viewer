@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1118">
+  <title>Model Atelier — 3D Viewer</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080e14;--panel:#101923;--panel2:#14212c;--line:#263746;--text:#e8f0f5;--muted:#91a5b4;--accent:#69d6cf;--accent2:#9a9cff;--danger:#ff8b8b}
+    *{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    body{display:flex;flex-direction:column;overflow:hidden}.topbar{height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--line);background:#0b131b}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:.04em}.brandmark{width:30px;height:30px;border:1px solid #4f9e9c;border-radius:9px;display:grid;place-items:center;color:var(--accent);font-size:17px;background:#102b30}
+    .brand small{display:block;color:var(--muted);font-weight:450;letter-spacing:.02em;font-size:10px;margin-top:1px}.top-actions{display:flex;gap:8px;align-items:center}
+    button,.filelabel,select{font:inherit;color:var(--text);border:1px solid var(--line);background:var(--panel2);border-radius:9px;padding:9px 12px;cursor:pointer;transition:.15s}
+    button:hover,.filelabel:hover{border-color:#5a9b9a;background:#1a3038}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:#1e6665;border-color:#328e89;color:#f3ffff}.primary:hover{background:#267c79}
+    .layout{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:0;flex:1}.sidebar{min-height:0;overflow:auto;background:#0c141c;border-right:1px solid var(--line);padding:16px}
+    .section{margin-bottom:18px}.section-title{font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:#7f96a6;font-weight:750;margin:0 0 10px}
+    .dropzone{border:1px dashed #42616e;border-radius:13px;padding:20px 12px;text-align:center;background:linear-gradient(145deg,#10202a,#0e1821);cursor:pointer}
+    .dropzone.drag{border-color:var(--accent);background:#123036}.drop-icon{font-size:27px;color:var(--accent);margin-bottom:7px}.dropzone strong{display:block;font-size:13px}.dropzone p{margin:5px 0 10px;color:var(--muted);font-size:11px}
+    .filelabel{display:inline-block;font-size:12px;padding:8px 12px}.hint{font-size:11px;color:var(--muted);margin:9px 1px 0}
+    .field{display:flex;flex-direction:column;gap:6px;margin:10px 0}.field label{font-size:11px;color:var(--muted)}select{width:100%;padding:9px;background:#111e28}
+    .control-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.control-grid button{font-size:12px}
+    .checkrow{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:9px 0}.checkrow input{accent-color:var(--accent)}
+    .file-info{padding:11px;border:1px solid var(--line);border-radius:10px;background:#0f1a23;color:var(--muted);font-size:11px;overflow-wrap:anywhere}.file-info strong{display:block;color:var(--text);font-size:12px;margin-bottom:4px}
+    .stage{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 42%,#172733 0%,#0b141d 54%,#080e14 100%);overflow:hidden}
+    #viewport{position:absolute;inset:0}#viewport canvas{display:block;width:100%;height:100%;outline:none}
+    .stage-top{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:10px}
+    .model-title{background:#0a121bc9;border:1px solid #2b3c49;border-radius:9px;padding:8px 11px;max-width:min(60%,460px);backdrop-filter:blur(10px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .model-title strong{font-size:12px}.model-title span{display:block;color:var(--muted);font-size:10px}
+    .stage-tools{display:flex;gap:6px;pointer-events:auto}.stage-tools button{background:#0b151fc9;backdrop-filter:blur(8px);padding:8px 10px;font-size:12px}
+    .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}.empty-card{max-width:370px}.empty-symbol{font-size:46px;color:#6d9b9c;opacity:.8}.empty h2{font-size:19px;margin:8px 0}.empty p{color:var(--muted);font-size:12px;margin:0}
+    .statusbar{position:absolute;bottom:13px;left:14px;right:14px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;color:#91a5b4;font-size:10px;text-shadow:0 1px 3px #000}
+    #status{max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pill{border:1px solid #344956;background:#0b151dcc;border-radius:20px;padding:5px 9px}
+    .toast{position:absolute;left:50%;bottom:50px;transform:translateX(-50%);background:#162832;border:1px solid #3d7775;border-radius:9px;padding:9px 13px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
+    .loading{position:absolute;inset:0;display:none;place-items:center;background:#071018aa;backdrop-filter:blur(4px);z-index:4}.loading.show{display:grid}.loading-box{background:#12212b;border:1px solid var(--line);padding:16px 20px;border-radius:12px;text-align:center;min-width:210px}.spinner{width:24px;height:24px;border:2px solid #38515c;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 10px}@keyframes spin{to{transform:rotate(360deg)}}
+    .footer-note{font-size:10px;color:#718795;line-height:1.5}.kbd{border:1px solid #3b4b56;border-radius:4px;padding:1px 4px;color:#b6c7d0}
+    @media(max-width:760px){.layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.sidebar{border-right:0;border-bottom:1px solid var(--line);padding:10px 12px;max-height:230px}.section{margin-bottom:10px}.dropzone{padding:10px}.drop-icon{display:none}.dropzone p{margin:2px 0 7px}.sidebar .section:nth-child(2),.sidebar .section:nth-child(3){display:inline-block;vertical-align:top;width:48%;margin-right:1%}.topbar{height:56px;padding:0 12px}.top-actions button{padding:8px;font-size:11px}.stage-top{top:9px;left:9px;right:9px}.stage-tools{gap:4px}.stage-tools button{padding:7px;font-size:10px}.model-title{max-width:48%}.statusbar{bottom:8px}}
+  
+    /* PeppermintGrave premium finish */
+    :root{color-scheme:dark;--bg:#09090b;--panel:#111114;--panel2:#19191e;--line:#383238;--text:#f1eee9;--muted:#a9a1a0;--accent:#d5b46a;--accent2:#c7c9ce;--danger:#a9283d}
+    body{background:var(--bg)}
+    .topbar{background:linear-gradient(100deg,#101013,#171216 70%,#211116);border-bottom:1px solid #6c5737;box-shadow:0 5px 24px #0008}
+    .brandmark{border:1px solid #9b7940;border-radius:8px;color:#e0c27e;background:linear-gradient(145deg,#292117,#171317);box-shadow:inset 0 0 14px #d4ad4b18}
+    .brand{letter-spacing:.11em}.brand small{letter-spacing:.19em;color:#b8a78d}
+    button,.filelabel,select{background:linear-gradient(145deg,#1b1a1d,#131316);border-color:#4a4140;border-radius:7px;color:#e9e4df}
+    button:hover,.filelabel:hover{border-color:#c5a45e;background:#282126}
+    .primary{background:linear-gradient(135deg,#8c2638,#591b2a);border-color:#c04a5b;color:#fff5f1;box-shadow:0 3px 14px #8e233733}
+    .primary:hover{background:linear-gradient(135deg,#a33246,#702238)}
+    .layout{grid-template-columns:290px minmax(0,1fr)}
+    .sidebar{background:linear-gradient(180deg,#121114,#0d0d10);border-right:1px solid #44383a}
+    .section-title{color:#c4a96e;letter-spacing:.2em}
+    .dropzone{border:1px dashed #80643e;background:linear-gradient(145deg,#211b19,#151316);border-radius:9px}
+    .dropzone.drag{border-color:#d8b76d;background:#2a211b}.drop-icon,.empty-symbol{color:#d3b16a}
+    .filelabel{border-color:#856d46}.field label{color:#b8afb0}select{background:#171519}
+    .checkrow input{accent-color:#b52d45}.file-info{background:#151317;border-color:#44383a;border-radius:7px}
+    .stage{background:radial-gradient(ellipse at 50% 42%,#292125 0%,#141216 52%,#09090b 100%)}
+    .model-title{background:#100e11dc;border-color:#65503d;border-radius:7px}
+    .stage-tools button{background:#151216dc;border-color:#514047}
+    .pill{border-color:#6a5140;background:#171216dd;color:#d9c18e}
+    .toast{background:#21151a;border-color:#a43b4c}.loading-box{background:#1a1519;border-color:#68503e}.spinner{border-color:#55434a;border-top-color:#d2ad65}
+    .footer-note{color:#968c8c}
+    .site-footer{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px;background:#0d0c0f;border-top:1px solid #3b3033;color:#a49a9b;font-size:10px;letter-spacing:.045em}
+    .site-footer .copyright{white-space:nowrap}.social-links{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}.social-links a{display:inline-flex;align-items:center;opacity:.9;transition:opacity .15s,transform .15s,filter .15s}.social-links a:hover{opacity:1;transform:translateY(-2px);filter:drop-shadow(0 2px 5px #d5b46a44)}.social-links img{display:block;height:25px}
+    @media(max-width:760px){.layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.site-footer{height:auto;min-height:42px;padding:8px 10px;flex-wrap:wrap;justify-content:center;gap:7px}.site-footer .copyright{width:100%;text-align:center}.social-links{justify-content:center}}
+  
+    /* Minimal PeppermintGrave interface */
+    html,body{height:100%;min-height:100%;overflow:hidden;background:#09090b}
+    body{display:flex;flex-direction:column}
+    .topbar{height:58px;min-height:58px;padding:0 20px;background:#101013;border-bottom:1px solid #5a4930;box-shadow:none}
+    .brand{letter-spacing:.09em;font-size:13px}.brandmark{width:27px;height:27px;color:#d5b46a;border-color:#8c7040;background:#191519}.brand small{font-size:9px;letter-spacing:.15em;color:#a99b82}
+    .top-actions{gap:7px}.top-actions button,.filelabel{padding:8px 12px;font-size:11px;border-radius:6px}
+    .dropzone{padding:0;border:0;background:none;border-radius:0}.dropzone.drag{background:none}
+    .filelabel{display:inline-block;border:1px solid #6d5938;background:#19171a;color:#e8d5a9;cursor:pointer}
+    .primary{background:#702536;border-color:#a54855}.primary:hover{background:#8b2c40}
+    .layout{display:block;flex:1;min-height:0}
+    .stage{flex:1;min-height:0;background:radial-gradient(ellipse at 50% 42%,#211b20 0%,#111014 58%,#09090b 100%)}
+    #viewport{position:absolute;inset:0}
+    .stage-top{top:14px;left:16px;right:16px}
+    .model-title{background:#100e11b8;border:1px solid #40343a;padding:7px 10px;border-radius:6px}
+    .model-title strong{font-size:11px}.model-title span{font-size:9px}
+    .stage-tools{gap:5px}.stage-tools button{padding:7px 10px;border-radius:6px}
+    .control-dock{position:absolute;z-index:2;bottom:42px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:5px;max-width:calc(100% - 24px);padding:7px;background:#100e11d9;border:1px solid #514138;border-radius:9px;backdrop-filter:blur(12px);box-shadow:0 8px 30px #0006;flex-wrap:wrap}
+    .control-dock button,.control-dock select{font-size:10px;padding:7px 9px;border-radius:5px;white-space:nowrap}
+    .dock-check{display:flex;align-items:center;gap:4px;padding:0 5px;color:#c8bfae;font-size:10px;white-space:nowrap}.dock-check input{accent-color:#b52d45}
+    .control-dock select{max-width:120px;background:#171519}
+    .statusbar{bottom:10px;left:16px;right:16px;font-size:9px}.pill{padding:3px 7px}
+    .empty h2{font-size:17px;font-weight:550;letter-spacing:.02em}.empty p{font-size:11px}
+    .site-footer{height:34px;min-height:34px;padding:0 16px;background:#0c0b0e;border-top:1px solid #342b2d;font-size:9px}
+    .social-links{gap:6px}.social-links img{height:20px}
+    .toast{bottom:92px}
+    @media(max-width:760px){
+      .topbar{height:52px;min-height:52px;padding:0 9px}.brand{font-size:11px;gap:7px}.brandmark{width:24px;height:24px}.brand small{font-size:8px}.top-actions{gap:4px}.top-actions button,.filelabel{padding:7px 8px;font-size:10px}
+      .stage-top{top:8px;left:8px;right:8px}.model-title{max-width:52%}.stage-tools button{padding:6px 8px}
+      .control-dock{bottom:42px;gap:4px;padding:6px;max-width:calc(100% - 12px)}.control-dock button,.control-dock select{font-size:9px;padding:6px 7px}.dock-check{font-size:9px;padding:0 3px}.control-dock select{max-width:90px}
+      .statusbar{bottom:7px;left:9px;right:9px}.site-footer{height:auto;min-height:38px;padding:6px 8px;flex-wrap:wrap;justify-content:center;gap:6px}.site-footer .copyright{width:100%;text-align:center}.social-links{justify-content:center}.social-links img{height:18px}
+    }
+
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
+  </script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brandmark">◇</div><div>MODEL ATELIER<small>BY PEPPERMINTGRAVE</small></div></div>
+  <div class="top-actions">
+    <div class="dropzone" id="dropzone"><label class="filelabel" for="fileInput">＋ Open model</label><input id="fileInput" type="file" multiple hidden accept=".glb,.gltf,.obj,.mtl,.stl,.ply,.fbx,.dae,.3mf,.amf,.zip,.bin,.png,.jpg,.jpeg,.webp,.tga,.bmp"></div>
+    <button id="resetBtn" title="Reset camera" disabled>Reset</button>
+    <button id="shotBtn" class="primary" disabled>Screenshot</button>
+  </div>
+</header>
+<main class="stage">
+  <div id="viewport"></div>
+  <div class="empty" id="empty"><div class="empty-card"><div class="empty-symbol">◈</div><h2>Nothing loaded yet</h2><p>Open a 3D model or drop a model / ZIP file anywhere in this window.</p></div></div>
+  <div class="stage-top"><div class="model-title"><strong id="stageName">No model loaded</strong><span id="stageSub">Ready for a 3D asset</span></div><div class="stage-tools"><button id="zoomIn" disabled>＋</button><button id="zoomOut" disabled>－</button><button id="fullscreenBtn">⛶</button></div></div>
+  <div class="control-dock">
+    <button id="fitBtn" disabled>Fit</button><button id="homeBtn" disabled>Front</button><button id="wireBtn" disabled>Wireframe</button><button id="opaqueBtn" disabled>Opaque: Off</button><button id="gridBtn">Grid: On</button>
+    <label class="dock-check"><input type="checkbox" id="autoRotate"> Rotate</label>
+    <label class="dock-check"><input type="checkbox" id="axesToggle"> Axes</label>
+    <select id="bgSelect" aria-label="Background"><option value="studio">Studio</option><option value="black">Black</option><option value="light">Light</option><option value="navy">Navy</option></select>
+    <select id="modelSelect" disabled aria-label="Loaded model"><option>No model</option></select>
+  </div>
+  <div class="statusbar"><span id="status">Ready · Files stay on your device</span><span class="pill" id="meshStats">No geometry</span></div>
+  <div class="toast" id="toast"></div>
+  <div class="loading" id="loading"><div class="loading-box"><div class="spinner"></div><div id="loadingText">Loading model…</div></div></div>
+  <div id="fileInfo" hidden><strong>No model loaded</strong></div>
+</main>
+<footer class="site-footer">
+  <span class="copyright">© 2026 PeppermintGrave. All rights reserved.</span>
+  <nav class="social-links" aria-label="PeppermintGrave links">
+    <a href="https://www.roblox.com/users/10386561732/profile" target="_blank" rel="noopener noreferrer" aria-label="Roblox profile">
+      <img class="social-badge" alt="Roblox" src="https://img.shields.io/badge/Roblox-D5B46A?style=for-the-badge&logo=roblox&logoColor=171216">
+    </a>
+    <a href="https://www.youtube.com/@PeppermintGraveYT?sub_confirmation=1" target="_blank" rel="noopener noreferrer" aria-label="YouTube channel">
+      <img class="social-badge" alt="YouTube" src="https://img.shields.io/badge/YouTube-D5B46A?style=for-the-badge&logo=youtube&logoColor=171216">
+    </a>
+    <a href="https://www.twitch.tv/peppermintgrave" target="_blank" rel="noopener noreferrer" aria-label="Twitch PeppermintGrave">
+      <img class="social-badge" alt="Twitch" src="https://img.shields.io/badge/Twitch-D5B46A?style=for-the-badge&logo=twitch&logoColor=171216">
+    </a>
+    <a href="https://discord.com/users/1487251721486078153" target="_blank" rel="noopener noreferrer" aria-label="Discord PeppermintGrave">
+      <img class="social-badge" alt="Discord" src="https://img.shields.io/badge/Discord-D5B46A?style=for-the-badge&logo=discord&logoColor=171216">
+    </a>
+  </nav>
+</footer>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
+import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
+import { AMFLoader } from 'three/addons/loaders/AMFLoader.js';
+import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
+
+const $ = id => document.getElementById(id);
+const viewport = $('viewport');
+let scene, camera, renderer, controls, grid, axes, currentRoot = null, currentFiles = new Map(), objectURLs = [], originalMaterials = new Map(), materialDefaults = new Map(), wireframe = false, forceOpaque = false;
+const supported = new Set(['glb','gltf','obj','stl','ply','fbx','dae','3mf','amf']);
+const modelSelect = $('modelSelect');
+const manager = new THREE.LoadingManager();
+manager.setURLModifier(url => resolveAssetURL(url));
+
+function cleanPath(s){ return decodeURIComponent(String(s).replace(/\\/g,'/').split('?')[0]).replace(/^(\.\/)+/,'').replace(/^\/+/,''); }
+function resolveAssetURL(url){
+  const raw = cleanPath(url);
+  if (/^(blob:|data:|https?:)/i.test(url)) return url;
+  let found = currentFiles.get(raw) || currentFiles.get(raw.toLowerCase());
+  if (!found) {
+    const base = raw.split('/').pop();
+    found = currentFiles.get(base) || currentFiles.get(base.toLowerCase());
+  }
+  return found || url;
+}
+function registerFiles(files){
+  currentFiles = new Map(); objectURLs.forEach(URL.revokeObjectURL); objectURLs = [];
+  for (const [path,file] of files.entries()){
+    const url = URL.createObjectURL(file); objectURLs.push(url);
+    const normalized = cleanPath(path);
+    currentFiles.set(normalized,url); currentFiles.set(normalized.toLowerCase(),url);
+    const base = normalized.split('/').pop();
+    if (!currentFiles.has(base)) currentFiles.set(base,url);
+    if (!currentFiles.has(base.toLowerCase())) currentFiles.set(base.toLowerCase(),url);
+  }
+}
+function init(){
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b141d);
+  camera = new THREE.PerspectiveCamera(45,1,0.01,100000); camera.position.set(4,3,5);
+  renderer = new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+  renderer.setClearColor(0x0b141d,1);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  viewport.appendChild(renderer.domElement);
+  controls = new OrbitControls(camera,renderer.domElement); controls.enableDamping = true; controls.dampingFactor=.07; controls.screenSpacePanning=true;
+  scene.add(new THREE.HemisphereLight(0xd9efff,0x26303b,2.0));
+  const key = new THREE.DirectionalLight(0xffffff,3.0); key.position.set(5,8,6); scene.add(key);
+  const fill = new THREE.DirectionalLight(0x83b9ff,1.3); fill.position.set(-6,2,-5); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0x7ce4d7,1.5); rim.position.set(1,4,-7); scene.add(rim);
+  grid = new THREE.GridHelper(20,20,0x35505b,0x20313c); grid.position.y=-.001; scene.add(grid);
+  axes = new THREE.AxesHelper(2); axes.visible=false; scene.add(axes);
+  resize(); window.addEventListener('resize',resize);
+  renderer.domElement.addEventListener('dblclick',fitModel);
+  renderer.setAnimationLoop(()=>{ controls.autoRotate = $('autoRotate').checked; controls.autoRotateSpeed = 1.25; controls.update(); renderer.render(scene,camera); });
+}
+function resize(){ if(!renderer)return; const w=viewport.clientWidth,h=viewport.clientHeight; if(!w||!h)return; camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h,false); }
+function setLoading(on,msg='Loading model…'){ $('loading').classList.toggle('show',on); $('loadingText').textContent=msg; }
+function toast(msg){ const t=$('toast'); t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600); }
+function setEnabled(on){ ['resetBtn','shotBtn','fitBtn','homeBtn','wireBtn','opaqueBtn','zoomIn','zoomOut'].forEach(id=>$(id).disabled=!on); }
+function extOf(name){return name.split('.').pop().toLowerCase();}
+function arrayBuffer(file){return file.arrayBuffer();}
+async function loadModel(path, filesMap){
+  const file = filesMap.get(path); if(!file) throw new Error('Model file not found.');
+  const ext=extOf(path); let root;
+  $('status').textContent=`Loading ${path}…`;
+  if(ext==='glb'||ext==='gltf'){
+    const loader=new GLTFLoader(manager); const data=await arrayBuffer(file);
+    const gltf=await new Promise((resolve,reject)=>loader.parse(data,'',resolve,reject)); root=gltf.scene || gltf.scenes[0];
+    if(gltf.animations?.length){ window.__modelMixer = new THREE.AnimationMixer(root); gltf.animations.forEach(a=>window.__modelMixer.clipAction(a).play()); }
+  } else if(ext==='obj'){
+    const loader=new OBJLoader(manager);
+    const mtlPath=[...filesMap.keys()].find(p=>p.toLowerCase()===path.replace(/\.obj$/i,'.mtl').toLowerCase()) || [...filesMap.keys()].find(p=>extOf(p)==='mtl');
+    if(mtlPath){ const mtl=new MTLLoader(manager); const mats=mtl.parse(await filesMap.get(mtlPath).text(),''); mats.preload(); loader.setMaterials(mats); }
+    root=loader.parse(await file.text());
+  } else if(ext==='stl'){
+    const geometry=new STLLoader(manager).parse(await arrayBuffer(file)); geometry.computeVertexNormals();
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xb8c8ce,metalness:.25,roughness:.48}));root=mesh;
+  } else if(ext==='ply'){
+    const geometry=new PLYLoader(manager).parse(await arrayBuffer(file)); geometry.computeVertexNormals();
+    const mat=new THREE.MeshStandardMaterial({color:0xb8c8ce,vertexColors:!!geometry.getAttribute('color'),metalness:.15,roughness:.55});
+    root=new THREE.Mesh(geometry,mat);
+  } else if(ext==='fbx') root=new FBXLoader(manager).parse(await arrayBuffer(file),'');
+  else if(ext==='dae') root=new ColladaLoader(manager).parse(await file.text(),'').scene;
+  else if(ext==='3mf') root=new ThreeMFLoader(manager).parse(await arrayBuffer(file));
+  else if(ext==='amf') root=new AMFLoader(manager).parse(await arrayBuffer(file));
+  else throw new Error('This file type is not supported as a main model.');
+  if(!root) throw new Error('The loader did not return a scene.');
+  return root;
+}
+function disposeObject(obj){
+  obj.traverse(o=>{if(o.geometry)o.geometry.dispose(); if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material])){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}}});
+}
+function fitModel(){
+  if(!currentRoot)return;
+  const box=new THREE.Box3().setFromObject(currentRoot); if(box.isEmpty())return;
+  const size=box.getSize(new THREE.Vector3()), center=box.getCenter(new THREE.Vector3());
+  const maxDim=Math.max(size.x,size.y,size.z,0.001), fov=THREE.MathUtils.degToRad(camera.fov);
+  let distance=maxDim/(2*Math.tan(fov/2))*1.55; distance=Math.max(distance,.1);
+  controls.target.copy(center); camera.position.copy(center).add(new THREE.Vector3(distance*.85,distance*.62,distance)); camera.near=Math.max(maxDim/10000,.001);camera.far=Math.max(maxDim*100,100);camera.updateProjectionMatrix();controls.update();
+  grid.position.y=box.min.y; grid.scale.setScalar(Math.max(1,maxDim/20));
+}
+function countStats(root){
+  let meshes=0,vertices=0,triangles=0;
+  root.traverse(o=>{if(o.isMesh||o.isPoints||o.isLine){meshes++;const g=o.geometry;if(g){const p=g.getAttribute('position');if(p)vertices+=p.count;const idx=g.index;triangles+=idx?Math.floor(idx.count/3):p?Math.floor(p.count/3):0;}}});
+  return {meshes,vertices,triangles};
+}
+async function displayModel(path, filesMap){
+  setLoading(true,'Preparing 3D model…');
+  try{
+    const root=await loadModel(path,filesMap);
+    if(currentRoot){scene.remove(currentRoot);disposeObject(currentRoot);}
+    // Rotate around the model's bounding-box center, not its original file origin.
+    // Many assets have an offset origin; rotating that origin can fling the model out of frame.
+    const modelBox = new THREE.Box3().setFromObject(root);
+    const modelCenter = modelBox.isEmpty() ? new THREE.Vector3() : modelBox.getCenter(new THREE.Vector3());
+    const pivot = new THREE.Group(); pivot.name='ViewerRotationPivot'; pivot.position.copy(modelCenter);
+    root.position.sub(modelCenter); pivot.add(root); currentRoot=pivot; scene.add(pivot);
+    originalMaterials.clear(); materialDefaults.clear(); wireframe=false; forceOpaque=false;
+    $('wireBtn').textContent='Wireframe'; $('opaqueBtn').textContent='Force opaque: Off';
+    pivot.traverse(o=>{
+      if(o.material){
+        originalMaterials.set(o,o.material);
+        for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+          materialDefaults.set(m,{transparent:m.transparent,opacity:m.opacity,depthWrite:m.depthWrite,alphaTest:m.alphaTest,transmission:m.transmission});
+        }
+      }
+    });
+    fitModel();setEnabled(true);$('empty').style.display='none';
+    const s=countStats(root), f=filesMap.get(path);
+    $('stageName').textContent=path.split('/').pop();$('stageSub').textContent=`${extOf(path).toUpperCase()} · ${formatBytes(f.size)}`;
+    $('fileInfo').innerHTML=`<strong>${escapeHTML(path.split('/').pop())}</strong>${s.meshes} mesh objects<br>${s.vertices.toLocaleString()} vertices · ${s.triangles.toLocaleString()} triangles<br>${formatBytes(f.size)}`;
+    $('meshStats').textContent=`${s.meshes} meshes · ${s.triangles.toLocaleString()} triangles`;
+    $('status').textContent='Model loaded · Drag to orbit';
+    toast('Model loaded successfully');
+  }catch(err){console.error(err);$('status').textContent='Could not load model';toast(err.message||'Model loading failed');}
+  finally{setLoading(false);}
+}
+function formatBytes(n){if(n<1024)return n+' B';if(n<1048576)return(n/1024).toFixed(1)+' KB';return(n/1048576).toFixed(2)+' MB';}
+function escapeHTML(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function ingest(inputFiles){
+  if(!inputFiles.length)return;setLoading(true,'Reading files and archive…');
+  try{
+    const map=new Map();
+    for(const f of inputFiles){
+      if(extOf(f.name)==='zip'){
+        const zip=await JSZip.loadAsync(f);
+        for(const [name,entry] of Object.entries(zip.files)){
+          if(entry.dir)continue;
+          const blob=await entry.async('blob');map.set(cleanPath(name),new File([blob],name));
+        }
+      }else map.set(cleanPath(f.webkitRelativePath||f.name),f);
+    }
+    const models=[...map.keys()].filter(p=>supported.has(extOf(p)));
+    if(!models.length)throw new Error('No supported model found. Add a GLB, GLTF, OBJ, STL, PLY, FBX, DAE, 3MF or AMF file.');
+    registerFiles(map);
+    modelSelect.innerHTML='';
+    models.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;modelSelect.appendChild(o);});
+    modelSelect.disabled=models.length<2;
+    await displayModel(models[0],map);
+    window.__activeFileMap=map;
+  }catch(err){console.error(err);toast(err.message||'Could not read files');$('status').textContent='Import failed';}
+  finally{setLoading(false);}
+}
+$('fileInput').addEventListener('change',e=>{ingest([...e.target.files]);e.target.value='';});
+modelSelect.addEventListener('change',()=>displayModel(modelSelect.value,window.__activeFileMap));
+const dz=$('dropzone');
+const stageDropTarget=document.querySelector('.stage');
+stageDropTarget.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+stageDropTarget.addEventListener('dragleave',e=>{if(!stageDropTarget.contains(e.relatedTarget))dz.classList.remove('drag');});
+stageDropTarget.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');ingest([...e.dataTransfer.files]);});
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');ingest([...e.dataTransfer.files]);});
+$('fitBtn').onclick=fitModel;
+$('resetBtn').onclick=fitModel;
+$('homeBtn').onclick=()=>{if(!currentRoot)return;currentRoot.rotation.set(0,0,0);const target=controls.target.clone();const d=camera.position.distanceTo(target);camera.position.set(target.x,target.y,target.z+d);camera.up.set(0,1,0);controls.update();};
+$('wireBtn').onclick=()=>{if(!currentRoot)return;wireframe=!wireframe;currentRoot.traverse(o=>{if(!o.material)return;for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.wireframe=wireframe;});$('wireBtn').textContent=wireframe?'Solid view':'Wireframe';};
+$('opaqueBtn').onclick=()=>{
+  if(!currentRoot)return;
+  forceOpaque=!forceOpaque;
+  currentRoot.traverse(o=>{
+    if(!o.material)return;
+    for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+      if(forceOpaque){
+        m.transparent=false; m.opacity=1; m.depthWrite=true; m.alphaTest=0;
+        if('transmission' in m)m.transmission=0;
+      }else{
+        const d=materialDefaults.get(m);
+        if(d){m.transparent=d.transparent;m.opacity=d.opacity;m.depthWrite=d.depthWrite;m.alphaTest=d.alphaTest;if('transmission' in m)m.transmission=d.transmission;}
+      }
+      m.needsUpdate=true;
+    }
+  });
+  $('opaqueBtn').textContent=forceOpaque?'Force opaque: On':'Force opaque: Off';
+  toast(forceOpaque?'Transparency disabled for this model':'Original material transparency restored');
+};
+$('gridBtn').onclick=()=>{grid.visible=!grid.visible;$('gridBtn').textContent='Grid: '+(grid.visible?'On':'Off');};
+$('axesToggle').onchange=e=>axes.visible=e.target.checked;
+$('autoRotate').onchange=e=>{ controls.autoRotate = e.target.checked; controls.autoRotateSpeed = 1.25; };
+$('zoomIn').onclick=()=>{camera.position.lerp(controls.target,.12);controls.update();};
+$('zoomOut').onclick=()=>{camera.position.add(camera.position.clone().sub(controls.target).multiplyScalar(.12));controls.update();};
+$('bgSelect').onchange=e=>{const c={studio:0x0b141d,black:0x030507,light:0xbfc6ca,navy:0x071322}[e.target.value];scene.background.setHex(c);};
+$('shotBtn').onclick=()=>{
+  if(!currentRoot)return;
+  renderer.render(scene,camera);
+  renderer.domElement.toBlob(blob=>{
+    if(!blob){toast('Screenshot could not be created');return;}
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Model_Screenshot.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Screenshot saved as Model_Screenshot.png');
+  },'image/png');
+};
+$('fullscreenBtn').onclick=()=>{const el=$('.stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
+init();
+</script>
+</body>
+</html>
