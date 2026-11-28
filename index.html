@@ -69,6 +69,7 @@
     body{display:flex;flex-direction:column}
     .topbar{height:58px;min-height:58px;padding:0 20px;background:#101013;border-bottom:1px solid #5a4930;box-shadow:none}
     .brand{letter-spacing:.09em;font-size:13px}.brandmark{width:27px;height:27px;color:#d5b46a;border-color:#8c7040;background:#191519}.brand small{font-size:9px;letter-spacing:.15em;color:#a99b82}
+    .brand-avatar{width:30px;height:30px;flex:none;display:block;object-fit:cover;border-radius:50%;border:1.5px solid #d5b46a;background:#191519;box-shadow:0 0 0 2px #d5b46a20,0 2px 10px #0008}
     .top-actions{gap:7px}.top-actions button,.filelabel{padding:8px 12px;font-size:11px;border-radius:6px}
     .dropzone{padding:0;border:0;background:none;border-radius:0}.dropzone.drag{background:none}
     .filelabel{display:inline-block;border:1px solid #6d5938;background:#19171a;color:#e8d5a9;cursor:pointer}
@@ -90,7 +91,7 @@
     .social-links{gap:6px}.social-links img{height:20px}
     .toast{bottom:92px}
     @media(max-width:760px){
-      .topbar{height:52px;min-height:52px;padding:0 9px}.brand{font-size:11px;gap:7px}.brandmark{width:24px;height:24px}.brand small{font-size:8px}.top-actions{gap:4px}.top-actions button,.filelabel{padding:7px 8px;font-size:10px}
+      .topbar{height:52px;min-height:52px;padding:0 9px}.brand{font-size:11px;gap:7px}.brand-avatar{width:24px;height:24px}.brand small{font-size:8px}.top-actions{gap:4px}.top-actions button,.filelabel{padding:7px 8px;font-size:10px}
       .stage-top{top:8px;left:8px;right:8px}.model-title{max-width:52%}.stage-tools button{padding:6px 8px}
       .control-dock{bottom:42px;gap:4px;padding:6px;max-width:calc(100% - 12px)}.control-dock button,.control-dock select{font-size:9px;padding:6px 7px}.dock-check{font-size:9px;padding:0 3px}.control-dock select{max-width:90px}
       .statusbar{bottom:7px;left:9px;right:9px}.site-footer{height:auto;min-height:38px;padding:6px 8px;flex-wrap:wrap;justify-content:center;gap:6px}.site-footer .copyright{width:100%;text-align:center}.social-links{justify-content:center}.social-links img{height:18px}
@@ -103,7 +104,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><div class="brandmark">◇</div><div>MODEL ATELIER<small>BY PEPPERMINTGRAVE</small></div></div>
+  <div class="brand"><img id="robloxAvatar" class="brand-avatar" alt="PeppermintGrave Roblox avatar" referrerpolicy="no-referrer"><div>MODEL ATELIER<small>BY PEPPERMINTGRAVE</small></div></div>
   <div class="top-actions">
     <div class="dropzone" id="dropzone"><label class="filelabel" for="fileInput">＋ Open model</label><input id="fileInput" type="file" multiple hidden accept=".glb,.gltf,.obj,.mtl,.stl,.ply,.fbx,.dae,.3mf,.amf,.zip,.bin,.png,.jpg,.jpeg,.webp,.tga,.bmp"></div>
     <button id="resetBtn" title="Reset camera" disabled>Reset</button>
@@ -397,6 +398,22 @@ $('downloadGlbBtn').onclick=async()=>{
   }
 };
 $('fullscreenBtn').onclick=()=>{const el=$('.stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
+
+// Fetch the current circular headshot for the Roblox profile linked in the footer.
+(async()=>{
+  const avatarEl=$('robloxAvatar');
+  try{
+    const endpoint='https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=10386561732&size=150x150&format=Png&isCircular=true';
+    const response=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-cache'});
+    if(!response.ok)throw new Error('Roblox thumbnail API returned '+response.status);
+    const payload=await response.json();
+    const item=payload?.data?.[0];
+    if(item?.state==='Completed'&&item.imageUrl)avatarEl.src=item.imageUrl;
+    else console.warn('Roblox avatar thumbnail is not ready yet.');
+  }catch(error){
+    console.warn('Could not load Roblox avatar; leaving the gold fallback background.',error);
+  }
+})();
 init();
 </script>
 </body>
